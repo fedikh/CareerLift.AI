@@ -133,7 +133,6 @@ const EnterpriseCVTester = () => {
                 frameBorder="0"
               />
             </div>
-          
           </div>
         </div>
       )}
@@ -429,8 +428,6 @@ const EnterpriseCVTester = () => {
                   <p className="text-pink-700">{results.cultural_fit}</p>
                 </div>
               </div>
-
-             
 
               {/* Red Flags */}
               {results.red_flags && results.red_flags.length > 0 && (

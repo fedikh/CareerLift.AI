@@ -1,12 +1,10 @@
 import express from "express";
-import { pool } from "../config/database.js";
-import { authenticateJWT } from "../middleware/auth.js";
-import { constructFileUrl } from "../utils/fileUtils.js";
+import { pool, authenticateJWT, constructFileUrl } from "../utils/config.js";
 
 const router = express.Router();
 
-// Create or get a conversation
-router.post("/", authenticateJWT, async (req, res) => {
+// Create or retrieve a conversation
+router.post("/conversations", authenticateJWT, async (req, res) => {
   try {
     const { memberId, entrepriseId } = req.body;
     const userId = req.user.userId;
@@ -55,7 +53,7 @@ router.post("/", authenticateJWT, async (req, res) => {
 });
 
 // Get user conversations
-router.get("/", authenticateJWT, async (req, res) => {
+router.get("/conversations", authenticateJWT, async (req, res) => {
   try {
     const userId = req.user.userId;
     const userType = req.user.userType;
@@ -126,7 +124,7 @@ router.get("/", authenticateJWT, async (req, res) => {
 });
 
 // Get messages for a conversation
-router.get("/:id/messages", authenticateJWT, async (req, res) => {
+router.get("/conversations/:id/messages", authenticateJWT, async (req, res) => {
   try {
     const conversationId = req.params.id;
     const userId = req.user.userId;
@@ -143,7 +141,7 @@ router.get("/:id/messages", authenticateJWT, async (req, res) => {
     }
 
     const [messages] = await pool.query(
-      `SELECT m.*, u.fullname as sender_name 
+      `SELECT m.*, u.fullname as sender_name, u.imageProfil as sender_image
        FROM Messages m 
        JOIN Utilisateur u ON m.sender_id = u.id 
        WHERE m.conversation_id = ? 
@@ -151,64 +149,18 @@ router.get("/:id/messages", authenticateJWT, async (req, res) => {
       [conversationId]
     );
 
-    res.json(messages);
+    // Convert image paths to URLs
+    const messagesWithUrls = messages.map((message) => ({
+      ...message,
+      sender_image: message.sender_image
+        ? constructFileUrl(message.sender_image)
+        : null,
+    }));
+
+    res.json(messagesWithUrls);
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: "Failed to fetch messages" });
-  }
-});
-
-// Send message via REST API (fallback)
-router.post("/:id/messages", authenticateJWT, async (req, res) => {
-  try {
-    const conversationId = req.params.id;
-    const { content } = req.body;
-    const userId = req.user.userId;
-    const userType = req.user.userType;
-
-    // Vérifier que l'utilisateur a accès à cette conversation
-    const [conversationCheck] = await pool.query(
-      `SELECT * FROM Conversations WHERE id = ? AND (member_id = ? OR entreprise_id = ?)`,
-      [conversationId, userId, userId]
-    );
-
-    if (conversationCheck.length === 0) {
-      return res.status(403).json({ error: "Access denied" });
-    }
-
-    // Déterminer le type d'expéditeur
-    const senderType = userType === "membre" ? "membre" : "entreprise";
-
-    // Enregistrer le message dans la base de données
-    const [result] = await pool.query(
-      `INSERT INTO Messages (conversation_id, sender_id, sender_type, content) 
-       VALUES (?, ?, ?, ?)`,
-      [conversationId, userId, senderType, content]
-    );
-
-    // Mettre à jour la date de modification de la conversation
-    await pool.query(
-      `UPDATE Conversations SET updated_at = NOW() WHERE id = ?`,
-      [conversationId]
-    );
-
-    // Récupérer le message complet
-    const [messages] = await pool.query(
-      `SELECT m.*, u.fullname as sender_name 
-       FROM Messages m 
-       JOIN Utilisateur u ON m.sender_id = u.id 
-       WHERE m.id = ?`,
-      [result.insertId]
-    );
-
-    if (messages.length > 0) {
-      res.json(messages[0]);
-    } else {
-      res.status(500).json({ error: "Failed to create message" });
-    }
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: "Failed to send message" });
   }
 });
 

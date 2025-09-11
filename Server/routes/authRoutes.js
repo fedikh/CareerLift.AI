@@ -1,26 +1,21 @@
 import express from "express";
-import multer from "multer";
-import fs from "fs";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
+import multer from "multer";
+import path from "path";
+import nodemailer from "nodemailer";
 import validator from "validator";
-import { pool } from "../config/database.js";
-import { sendEmail } from "../utils/emailUtils.js";
-import { constructFileUrl } from "../utils/fileUtils.js";
+import fs from "fs";
+import { body, validationResult } from "express-validator";
+import {
+  pool,
+  upload,
+  sendEmail,
+  constructFileUrl,
+  authenticateJWT,
+} from "../utils/config.js";
 
 const router = express.Router();
-
-// Configure multer
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, "uploads/");
-  },
-  filename: (req, file, cb) => {
-    cb(null, `${Date.now()}-${file.originalname}`);
-  },
-});
-
-const upload = multer({ storage });
 
 // Password reset request
 router.post("/forgot-password", async (req, res) => {
@@ -329,7 +324,7 @@ router.post(
   }
 );
 
-// Entreprise signup
+// Company signup
 router.post(
   "/signup/entreprise",
   upload.single("imageProfil"),

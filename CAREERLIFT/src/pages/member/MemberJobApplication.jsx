@@ -5,7 +5,6 @@ import {
   Typography,
   TextField,
   Button,
-  Card,
   Avatar,
   CircularProgress,
   Alert,
@@ -14,6 +13,13 @@ import {
   Chip,
   Divider,
   Container,
+  AppBar,
+  Toolbar,
+  IconButton,
+  useScrollTrigger,
+  Slide,
+  Fab,
+  Fade,
 } from "@mui/material";
 import {
   ArrowBack as ArrowBackIcon,
@@ -22,7 +28,40 @@ import {
   LocationOn as LocationIcon,
   Work as WorkIcon,
   Schedule as ScheduleIcon,
+  Description as DescriptionIcon,
+  KeyboardArrowUp as KeyboardArrowUpIcon,
 } from "@mui/icons-material";
+
+function ScrollTop({ children }) {
+  const trigger = useScrollTrigger({
+    disableHysteresis: true,
+    threshold: 100,
+  });
+
+  const handleClick = (event) => {
+    const anchor = (event.target.ownerDocument || document).querySelector(
+      "#back-to-top-anchor"
+    );
+    if (anchor) {
+      anchor.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
+    }
+  };
+
+  return (
+    <Slide in={trigger} direction="up">
+      <Box
+        onClick={handleClick}
+        role="presentation"
+        sx={{ position: "fixed", bottom: 24, right: 24 }}
+      >
+        {children}
+      </Box>
+    </Slide>
+  );
+}
 
 const MemberJobApplication = () => {
   const { id } = useParams();
@@ -113,7 +152,13 @@ const MemberJobApplication = () => {
   if (loading) {
     return (
       <Box
-        sx={{ display: "flex", justifyContent: "center", p: 4, width: "100%" }}
+        sx={{
+          display: "flex",
+          justifyContent: "center",
+          alignItems: "center",
+          minHeight: "100vh",
+          width: "100%",
+        }}
       >
         <CircularProgress />
       </Box>
@@ -122,7 +167,7 @@ const MemberJobApplication = () => {
 
   if (error && !job) {
     return (
-      <Box sx={{ width: "100%", p: 3 }}>
+      <Box sx={{ width: "100%", minHeight: "100vh", p: 3 }}>
         <Alert severity="error" sx={{ mb: 2 }}>
           {error}
         </Alert>
@@ -139,7 +184,7 @@ const MemberJobApplication = () => {
 
   if (!job) {
     return (
-      <Box sx={{ width: "100%", p: 3  }}>
+      <Box sx={{ width: "100%", minHeight: "100vh", p: 3 }}>
         <Alert severity="error" sx={{ mb: 2 }}>
           Job not found
         </Alert>
@@ -161,7 +206,7 @@ const MemberJobApplication = () => {
 
   if (isExpired || isClosed) {
     return (
-      <Box sx={{ width: "100%", p: 3 }}>
+      <Box sx={{ width: "100%", minHeight: "100vh", p: 3 }}>
         <Alert severity="warning" sx={{ mb: 2 }}>
           {isExpired
             ? "This job posting has expired and is no longer accepting applications."
@@ -180,7 +225,7 @@ const MemberJobApplication = () => {
 
   if (success) {
     return (
-      <Box sx={{ width: "100%", p: 3 }}>
+      <Box sx={{ width: "100%", minHeight: "100vh", p: 3 }}>
         <Alert severity="success" sx={{ mb: 2 }}>
           Application submitted successfully! Redirecting to job search...
         </Alert>
@@ -189,25 +234,42 @@ const MemberJobApplication = () => {
   }
 
   return (
-    <Box sx={{ width: "100%", p: { xs: 2, md: 3 }  }}>
+    <Box sx={{ width: "100%", p: { xs: 2, md: 3 } }}>
+      {" "}
       <Button
         startIcon={<ArrowBackIcon />}
         onClick={() => navigate("/member/jobsearch")}
         sx={{ mb: 3 }}
       >
-        Back to Job Search
+        {" "}
+        Back to Job Search{" "}
       </Button>
-
-      <Grid container spacing={3}>
-        {/* Job Details Card */}
-        <Grid item xs={12}>
-          <Paper elevation={2} sx={{ p: 3, borderRadius: 2, width: "100%" }}>
+      <div id="back-to-top-anchor" />
+      {/* Job Details Section - Top Half */}
+      <Box
+        sx={{
+          flex: 1,
+          overflow: "auto",
+          p: { xs: 2, md: 4 },
+          backgroundColor: "linear-gradient(135deg, #f5f7fa 0%, #e4eaf1 100%)",
+        }}
+      >
+        <Container maxWidth="xl" sx={{ py: 2 }}>
+          <Paper
+            elevation={0}
+            sx={{
+              p: 4,
+              borderRadius: 3,
+              background: "white",
+              boxShadow: "0 4px 20px rgba(0,0,0,0.06)",
+            }}
+          >
             <Box
               sx={{
                 display: "flex",
                 alignItems: "flex-start",
                 gap: 3,
-                mb: 2,
+                mb: 3,
                 flexWrap: { xs: "wrap", md: "nowrap" },
               }}
             >
@@ -217,30 +279,63 @@ const MemberJobApplication = () => {
                     ? `http://localhost:5000${job.companyLogo}`
                     : ""
                 }
-                sx={{ width: 80, height: 80 }}
+                sx={{
+                  width: 90,
+                  height: 90,
+                  backgroundColor: "primary.main",
+                  "& .MuiSvgIcon-root": { fontSize: 50 },
+                }}
               >
-                <CompanyIcon sx={{ fontSize: 40 }} />
+                <CompanyIcon />
               </Avatar>
               <Box sx={{ flex: 1, minWidth: 0 }}>
                 <Typography
-                  variant="h4"
+                  variant="h3"
                   gutterBottom
-                  fontWeight="600"
-                  sx={{ wordBreak: "break-word" }}
+                  fontWeight="700"
+                  sx={{
+                    wordBreak: "break-word",
+                    color: "text.primary",
+                    fontSize: { xs: "1.75rem", md: "2.5rem" },
+                    mb: 1,
+                  }}
                 >
                   {job.titre}
                 </Typography>
-                <Typography variant="h6" color="primary" gutterBottom>
+                <Typography
+                  variant="h5"
+                  gutterBottom
+                  sx={{
+                    color: "primary.main",
+                    fontWeight: 600,
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 1,
+                    mb: 2,
+                  }}
+                >
+                  <CompanyIcon fontSize="small" />
                   {job.companyName}
                 </Typography>
 
-                <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mt: 2 }}>
+                <Box
+                  sx={{
+                    display: "flex",
+                    flexWrap: "wrap",
+                    gap: 1.5,
+                    mt: 2.5,
+                  }}
+                >
                   {job.localisation && (
                     <Chip
                       icon={<LocationIcon />}
                       label={job.localisation}
                       variant="outlined"
-                      size="small"
+                      size="medium"
+                      sx={{
+                        backgroundColor: "rgba(25, 118, 210, 0.08)",
+                        fontWeight: 500,
+                      }}
                     />
                   )}
                   {job.typeContrat && (
@@ -248,7 +343,11 @@ const MemberJobApplication = () => {
                       icon={<WorkIcon />}
                       label={job.typeContrat}
                       variant="outlined"
-                      size="small"
+                      size="medium"
+                      sx={{
+                        backgroundColor: "rgba(25, 118, 210, 0.08)",
+                        fontWeight: 500,
+                      }}
                     />
                   )}
                   {job.experienceRequise && (
@@ -256,7 +355,11 @@ const MemberJobApplication = () => {
                       icon={<ScheduleIcon />}
                       label={job.experienceRequise}
                       variant="outlined"
-                      size="small"
+                      size="medium"
+                      sx={{
+                        backgroundColor: "rgba(25, 118, 210, 0.08)",
+                        fontWeight: 500,
+                      }}
                     />
                   )}
                 </Box>
@@ -265,26 +368,75 @@ const MemberJobApplication = () => {
 
             {job.description && (
               <>
-                <Divider sx={{ my: 3 }} />
-                <Typography variant="h6" gutterBottom fontWeight="500">
-                  Job Description
-                </Typography>
-                <Typography
-                  variant="body1"
-                  color="text.secondary"
-                  sx={{ whiteSpace: "pre-line" }}
+                <Divider sx={{ my: 4 }} />
+                <Box
+                  sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 1,
+                    mb: 2.5,
+                  }}
                 >
-                  {job.description}
-                </Typography>
+                  <DescriptionIcon color="primary" />
+                  <Typography variant="h5" fontWeight="600">
+                    Job Description
+                  </Typography>
+                </Box>
+                <Box
+                  sx={{
+                    p: 3,
+                    backgroundColor: "grey.50",
+                    borderRadius: 2,
+                    border: "1px solid",
+                    borderColor: "divider",
+                  }}
+                >
+                  <Typography
+                    variant="body1"
+                    sx={{
+                      whiteSpace: "pre-line",
+                      lineHeight: 1.7,
+                      color: "text.secondary",
+                      fontSize: "1.1rem",
+                    }}
+                  >
+                    {job.description}
+                  </Typography>
+                </Box>
               </>
             )}
           </Paper>
-        </Grid>
-
-        {/* Application Form Card */}
-        <Grid item xs={12}>
-          <Paper elevation={2} sx={{ p: 4, borderRadius: 2 }}>
-            <Typography variant="h5" gutterBottom fontWeight="600">
+        </Container>
+      </Box>
+      {/* Application Form Section - Bottom Half */}
+      <Box
+        sx={{
+          flex: 1,
+          overflow: "auto",
+          p: { xs: 2, md: 4 },
+          backgroundColor: "linear-gradient(135deg, #f5f7fa 0%, #e4eaf1 100%)",
+          borderTop: 1,
+          borderColor: "divider",
+        }}
+      >
+        <Container maxWidth="xl" sx={{ py: 2 }}>
+          <Paper
+            elevation={0}
+            sx={{
+              p: 4,
+              borderRadius: 3,
+              background:
+                "linear-gradient(to bottom, #f8f9fa 0%, #ffffff 100%)",
+              border: "1px solid",
+              borderColor: "divider",
+            }}
+          >
+            <Typography
+              variant="h4"
+              gutterBottom
+              fontWeight="700"
+              sx={{ mb: 3, color: "primary.main" }}
+            >
               Apply for this Position
             </Typography>
 
@@ -294,7 +446,15 @@ const MemberJobApplication = () => {
               </Alert>
             )}
 
-            <Alert severity="info" sx={{ mb: 3 }}>
+            <Alert
+              severity="info"
+              sx={{
+                mb: 3,
+                "& .MuiAlert-message": {
+                  width: "100%",
+                },
+              }}
+            >
               Your CV will be automatically attached from your profile. Please
               write a cover letter to complete your application.
             </Alert>
@@ -302,7 +462,7 @@ const MemberJobApplication = () => {
             <TextField
               fullWidth
               multiline
-              rows={8}
+              rows={10}
               label="Cover Letter"
               value={coverLetter}
               onChange={(e) => setCoverLetter(e.target.value)}
@@ -310,6 +470,18 @@ const MemberJobApplication = () => {
               sx={{ mb: 3 }}
               variant="outlined"
               required
+              InputProps={{
+                sx: {
+                  fontSize: "1rem",
+                  lineHeight: 1.5,
+                },
+              }}
+              InputLabelProps={{
+                sx: {
+                  fontSize: "1rem",
+                  fontWeight: 500,
+                },
+              }}
             />
 
             <Box
@@ -318,6 +490,7 @@ const MemberJobApplication = () => {
                 gap: 2,
                 justifyContent: "flex-end",
                 flexWrap: "wrap",
+                mt: 4,
               }}
             >
               <Button
@@ -325,6 +498,13 @@ const MemberJobApplication = () => {
                 onClick={() => navigate("/member/jobsearch")}
                 disabled={submitting}
                 size="large"
+                sx={{
+                  px: 4,
+                  py: 1.5,
+                  minWidth: 140,
+                  fontSize: "1rem",
+                  fontWeight: 500,
+                }}
               >
                 Cancel
               </Button>
@@ -337,17 +517,29 @@ const MemberJobApplication = () => {
                 disabled={submitting || !coverLetter.trim()}
                 size="large"
                 sx={{
-                  bgcolor: "#1976d2",
-                  "&:hover": { bgcolor: "#1565c0" },
+                  px: 4,
+                  py: 1.5,
                   minWidth: 200,
+                  fontSize: "1rem",
+                  fontWeight: 600,
+                  boxShadow: "0 4px 12px rgba(25, 118, 210, 0.2)",
+                  "&:hover": {
+                    boxShadow: "0 6px 14px rgba(25, 118, 210, 0.3)",
+                    backgroundColor: "#1565c0",
+                  },
                 }}
               >
                 {submitting ? "Submitting..." : "Submit Application"}
               </Button>
             </Box>
           </Paper>
-        </Grid>
-      </Grid>
+        </Container>
+      </Box>
+      <ScrollTop>
+        <Fab color="primary" size="medium" aria-label="scroll back to top">
+          <KeyboardArrowUpIcon />
+        </Fab>
+      </ScrollTop>
     </Box>
   );
 };

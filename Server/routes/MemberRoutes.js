@@ -1,28 +1,17 @@
 import express from "express";
 import multer from "multer";
 import fs from "fs";
-import { pool } from "../config/database.js";
-import { authenticateJWT } from "../middleware/auth.js";
-import { constructFileUrl } from "../utils/fileUtils.js";
-import { sendEmail } from "../utils/emailUtils.js";
-import validator from "validator";
+import {
+  pool,
+  upload,
+  constructFileUrl,
+  authenticateJWT,
+} from "../utils/config.js";
 
 const router = express.Router();
 
-// Configure multer for member routes
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, "uploads/");
-  },
-  filename: (req, file, cb) => {
-    cb(null, `${Date.now()}-${file.originalname}`);
-  },
-});
-
-const upload = multer({ storage });
-
 // GET Member Profile
-router.get("/:id", authenticateJWT, async (req, res) => {
+router.get("/member/:id", authenticateJWT, async (req, res) => {
   try {
     const userId = req.params.id;
 
@@ -80,7 +69,7 @@ router.get("/:id", authenticateJWT, async (req, res) => {
 
 // PUT Update Member Profile
 router.put(
-  "/:id",
+  "/member/:id",
   authenticateJWT,
   upload.fields([
     { name: "imageProfil", maxCount: 1 },
@@ -216,75 +205,145 @@ router.put(
   }
 );
 
-// GET Member Job Applications
-router.get("/:id/job-applications", authenticateJWT, async (req, res) => {
+// GET Job Details for Members
+router.get("/member/joboffers/:id", authenticateJWT, async (req, res) => {
   try {
-    const requestedUserId = req.params.id;
-    const userId = req.user.userId;
-    const userType = req.user.userType;
+    const jobOfferId = req.params.id;
 
-    // Verify the requesting user has permission
-    if (requestedUserId != userId && userType !== "admin") {
-      return res.status(403).json({ error: "Access denied" });
-    }
-
-    // Verify the requested user is a member
-    const [memberCheck] = await pool.query(
-      "SELECT id FROM Membre WHERE id = ?",
-      [requestedUserId]
-    );
-
-    if (memberCheck.length === 0) {
-      return res.status(404).json({ error: "Member not found" });
-    }
-
-    // Get applications with job and company details
-    const [applications] = await pool.query(
-      `SELECT 
-        ja.id,
-        ja.jobOffer_id,
-        ja.member_id,
-        ja.coverLetter,
-        ja.cvPath,
-        ja.applicationDate,
-        ja.status,
-        ja.notes,
-        j.titre as jobTitle,
-        j.description as jobDescription,
-        j.localisation as jobLocation,
-        j.salaire as jobSalary,
-        u.fullname as entrepriseName,
-        u.imageProfil as entrepriseLogo,
-        t.name as contractType,
-        s.name as jobStatus
-      FROM jobapplications ja
-      JOIN JobOffre j ON ja.jobOffer_id = j.id
-      JOIN Utilisateur u ON j.entreprise_id = u.id
+    const [jobOffers] = await pool.query(
+      `
+      SELECT 
+        j.*, 
+        t.name as typeContrat, 
+        s.name as statusOffre,
+        u.fullname as companyName,
+        u.imageProfil as companyLogo,
+        u.telephone as companyPhone,
+        u.adresse as companyAddress,
+        u.email as companyEmail,
+        e.secteurActivite as companySector,
+        e.tailleEntreprise as companySize,
+        e.description as companyDescription,
+        e.sitwebURL as companyWebsite,
+        u.datecreation as companyFoundedDate,
+        (SELECT COUNT(*) FROM JobApplications WHERE jobOffer_id = j.id) as applicationCount
+      FROM JobOffre j
       LEFT JOIN TypeContrat t ON j.typeContrat_id = t.id
       LEFT JOIN StatusOffre s ON j.statusOffre_id = s.id
-      WHERE ja.member_id = ?
-      ORDER BY ja.applicationDate DESC`,
-      [requestedUserId]
+      LEFT JOIN Utilisateur u ON j.entreprise_id = u.id
+      LEFT JOIN Entreprise e ON j.entreprise_id = e.id
+      WHERE j.id = ?
+    `,
+      [jobOfferId]
     );
 
-    // Convert file paths to proper URLs
-    const applicationsWithUrls = applications.map((app) => ({
-      ...app,
-      cvPath: app.cvPath ? constructFileUrl(app.cvPath) : null,
-      entrepriseLogo: app.entrepriseLogo
-        ? constructFileUrl(app.entrepriseLogo)
-        : null,
-    }));
+    if (jobOffers.length === 0) {
+      return res.status(404).json({ error: "Job offer not found" });
+    }
 
-    res.json(applicationsWithUrls);
+    const jobOffer = jobOffers[0];
+
+    // Convert image path to URL
+    jobOffer.companyLogo = jobOffer.companyLogo
+      ? constructFileUrl(jobOffer.companyLogo)
+      : null;
+
+    res.json(jobOffer);
   } catch (error) {
-    console.error("Error fetching member applications:", error);
-    res.status(500).json({
-      error: "Failed to fetch applications",
-      details:
-        process.env.NODE_ENV === "development" ? error.message : undefined,
-    });
+    console.error(error);
+    res.status(500).json({ error: "Failed to fetch job offer details" });
   }
 });
+
+// GET Job Applications for a Specific Member
+router.get(
+  "/member/job-applications/:id",
+  authenticateJWT,
+  async (req, res) => {
+    try {
+      const requestedUserId = req.params.id;
+      const userId = req.user.userId;
+      const userType = req.user.userType;
+
+      console.log(
+        "Fetching applications for member:",
+        requestedUserId,
+        "Requested by:",
+        userId
+      );
+
+      // Verify the requesting user has permission (either admin or the user themselves)
+      if (requestedUserId != userId && userType !== "admin") {
+        console.log("Access denied: User doesn't have permission");
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      // Verify the requested user is a member
+      const [memberCheck] = await pool.query(
+        "SELECT id FROM Membre WHERE id = ?",
+        [requestedUserId]
+      );
+
+      if (memberCheck.length === 0) {
+        console.log("Requested user is not a member");
+        return res.status(404).json({ error: "Member not found" });
+      }
+
+      // Get applications with job and company details
+      const [applications] = await pool.query(
+        `SELECT 
+          ja.id,
+          ja.jobOffer_id,
+          ja.member_id,
+          ja.coverLetter,
+          ja.cvPath,
+          ja.applicationDate,
+          ja.status,
+          ja.notes,
+          j.titre as jobTitle,
+          j.description as jobDescription,
+          j.localisation as jobLocation,
+          j.salaire as jobSalary,
+          u.fullname as entrepriseName,
+          u.imageProfil as entrepriseLogo,
+          t.name as contractType,
+          s.name as jobStatus
+        FROM jobapplications ja
+        JOIN JobOffre j ON ja.jobOffer_id = j.id
+        JOIN Utilisateur u ON j.entreprise_id = u.id
+        LEFT JOIN TypeContrat t ON j.typeContrat_id = t.id
+        LEFT JOIN StatusOffre s ON j.statusOffre_id = s.id
+        WHERE ja.member_id = ?
+        ORDER BY ja.applicationDate DESC`,
+        [requestedUserId]
+      );
+
+      console.log(
+        "Found",
+        applications.length,
+        "applications for member",
+        requestedUserId
+      );
+
+      // Convert file paths to proper URLs
+      const applicationsWithUrls = applications.map((app) => ({
+        ...app,
+        cvPath: app.cvPath ? constructFileUrl(app.cvPath) : null,
+        entrepriseLogo: app.entrepriseLogo
+          ? constructFileUrl(app.entrepriseLogo)
+          : null,
+      }));
+
+      res.json(applicationsWithUrls);
+    } catch (error) {
+      console.error("Error fetching member applications:", error);
+      res.status(500).json({
+        error: "Failed to fetch applications",
+        details:
+          process.env.NODE_ENV === "development" ? error.message : undefined,
+      });
+    }
+  }
+);
 
 export default router;
