@@ -508,7 +508,7 @@ router.post("/login", async (req, res) => {
         fullname: user.fullname || null,
       },
       process.env.JWT_SECRET || "your_secret_key",
-      { expiresIn: "1h" }
+      { expiresIn: "24h" }
     );
 
     // Send response with token and user type
