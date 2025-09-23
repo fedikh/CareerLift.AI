@@ -4,6 +4,10 @@ import path from "path";
 import { fileURLToPath } from "url";
 import jwt from "jsonwebtoken";
 import nodemailer from "nodemailer";
+import dotenv from "dotenv";
+
+// Configure dotenv
+dotenv.config();
 
 // ES modules equivalent for __dirname
 const __filename = fileURLToPath(import.meta.url);

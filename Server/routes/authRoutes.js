@@ -6,6 +6,11 @@ import path from "path";
 import nodemailer from "nodemailer";
 import validator from "validator";
 import fs from "fs";
+import dotenv from "dotenv";
+
+// Configure dotenv
+dotenv.config();
+
 import { body, validationResult } from "express-validator";
 import {
   pool,
@@ -16,7 +21,13 @@ import {
 } from "../utils/config.js";
 
 const router = express.Router();
-
+const transporter = nodemailer.createTransport({
+  service: "gmail",
+  auth: {
+    user: process.env.EMAIL_USER,
+    pass: process.env.EMAIL_PASS,
+  },
+});
 // Password reset request
 router.post("/forgot-password", async (req, res) => {
   try {
