@@ -18,7 +18,6 @@ import io
 load_dotenv()
 
 app = FastAPI(title="Job Matcher API")
-
 # Configure CORS
 app.add_middleware(
     CORSMiddleware,

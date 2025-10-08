@@ -1,4 +1,3 @@
-import React from "react";
 import { useNavigate, useOutletContext } from "react-router-dom";
 import DescriptionIcon from "@mui/icons-material/Description";
 import ArticleIcon from "@mui/icons-material/Article";
@@ -102,25 +101,25 @@ const MemberProfile = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
           <div>
             <h3 className="font-semibold mb-1">Experience</h3>
-            <p className="text-gray-600">
+            <p className="text-gray-600 whitespace-pre-line">
               {memberData.experience || "No experience provided"}
             </p>
           </div>
           <div>
             <h3 className="font-semibold mb-1">Education</h3>
-            <p className="text-gray-600">
+            <p className="text-gray-600 whitespace-pre-line">
               {memberData.formation || "No education provided"}
             </p>
           </div>
           <div>
             <h3 className="font-semibold mb-1">Skills</h3>
-            <p className="text-gray-600">
+            <p className="text-gray-600 whitespace-pre-line">
               {memberData.competences || "No skills provided"}
             </p>
           </div>
           <div>
             <h3 className="font-semibold mb-1">Languages</h3>
-            <p className="text-gray-600">
+            <p className="text-gray-600 whitespace-pre-line">
               {memberData.langues || "No languages provided"}
             </p>
           </div>

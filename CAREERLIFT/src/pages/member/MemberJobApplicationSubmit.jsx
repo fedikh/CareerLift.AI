@@ -3,20 +3,22 @@ import { useNavigate } from "react-router-dom";
 import {
   Box,
   Typography,
-  Card,
-  CardContent,
   Chip,
   Button,
   CircularProgress,
   Alert,
-  Grid,
   Paper,
-  Divider,
   Avatar,
   Dialog,
   DialogTitle,
   DialogContent,
   DialogActions,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
 } from "@mui/material";
 import {
   ArrowBack as ArrowBackIcon,
@@ -27,6 +29,7 @@ import {
   Event as DateIcon,
   Visibility as ViewIcon,
   Info as InfoIcon,
+  Description as DescriptionIcon,
 } from "@mui/icons-material";
 
 // Helper function to decode JWT token
@@ -287,129 +290,122 @@ const MemberJobApplicationSubmit = () => {
           )}
         </Paper>
       ) : (
-        <Grid container spacing={3}>
-          {filteredApplications.map((application) => (
-            <Grid item xs={12} md={6} lg={4} key={application.id}>
-              <Card
-                sx={{
-                  height: "100%",
-                  display: "flex",
-                  flexDirection: "column",
-                  transition: "transform 0.2s, box-shadow 0.2s",
-                  "&:hover": {
-                    transform: "translateY(-4px)",
-                    boxShadow: 3,
-                  },
-                }}
-              >
-                <CardContent sx={{ flexGrow: 1, p: 3 }}>
-                  {/* Company Header */}
-                  <Box sx={{ display: "flex", alignItems: "center", mb: 2 }}>
-                    <Avatar
-                      src={
-                        application.entrepriseLogo
-                          ? `http://localhost:5000${application.entrepriseLogo}`
-                          : ""
-                      }
-                      sx={{ width: 48, height: 48, mr: 2 }}
+        <TableContainer component={Paper}>
+          <Table sx={{ minWidth: 650 }} aria-label="my applications table">
+            <TableHead>
+              <TableRow>
+                <TableCell>Job & Company</TableCell>
+                <TableCell>Details</TableCell>
+                <TableCell>Application Date</TableCell>
+                <TableCell>Actions</TableCell>
+                <TableCell>Status</TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {filteredApplications.map((application) => (
+                <TableRow key={application.id} hover>
+                  {/* Job & Company Column */}
+                  <TableCell>
+                    <Box sx={{ display: "flex", alignItems: "center" }}>
+                      <Avatar
+                        src={
+                          application.entrepriseLogo
+                            ? `http://localhost:5000${application.entrepriseLogo}`
+                            : ""
+                        }
+                        sx={{ width: 40, height: 40, mr: 2 }}
+                      >
+                        <BusinessIcon />
+                      </Avatar>
+                      <Box>
+                        <Typography variant="subtitle1" fontWeight="bold">
+                          {application.jobTitle}
+                        </Typography>
+                        <Typography variant="body2" color="primary">
+                          {application.entrepriseName}
+                        </Typography>
+                      </Box>
+                    </Box>
+                  </TableCell>
+
+                  {/* Job Details Column */}
+                  <TableCell>
+                    <Box
+                      sx={{ display: "flex", flexDirection: "column", gap: 1 }}
                     >
-                      <BusinessIcon />
-                    </Avatar>
-                    <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-                      <Typography variant="h6" noWrap gutterBottom>
-                        {application.jobTitle}
-                      </Typography>
-                      <Typography variant="body1" color="primary" noWrap>
-                        {application.entrepriseName}
+                      <Box sx={{ display: "flex", alignItems: "center" }}>
+                        <LocationIcon
+                          sx={{ fontSize: 16, mr: 1, color: "text.secondary" }}
+                        />
+                        <Typography variant="body2">
+                          {application.jobLocation || "Not specified"}
+                        </Typography>
+                      </Box>
+                      <Box sx={{ display: "flex", alignItems: "center" }}>
+                        <MoneyIcon
+                          sx={{ fontSize: 16, mr: 1, color: "text.secondary" }}
+                        />
+                        <Typography variant="body2">
+                          {application.jobSalary
+                            ? `${application.jobSalary}`
+                            : "Salary not specified"}
+                        </Typography>
+                      </Box>
+                    </Box>
+                  </TableCell>
+
+                  {/* Application Date Column */}
+                  <TableCell>
+                    <Box sx={{ display: "flex", alignItems: "center" }}>
+                      <DateIcon
+                        sx={{ fontSize: 16, mr: 1, color: "text.secondary" }}
+                      />
+                      <Typography variant="body2">
+                        {formatDate(application.applicationDate)}
                       </Typography>
                     </Box>
+                  </TableCell>
+
+                  {/* Actions Column */}
+                  <TableCell>
+                    <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
+                      {/* Job Details Button */}
+                      <Button
+                        startIcon={<InfoIcon />}
+                        onClick={() =>
+                          handleViewJobDetails(application.jobOffer_id)
+                        }
+                        size="small"
+                        variant="outlined"
+                      >
+                        Details
+                      </Button>
+
+                      {/* Cover Letter Button */}
+                      <Button
+                        startIcon={<DescriptionIcon />}
+                        onClick={() => handleViewCoverLetter(application)}
+                        size="small"
+                        variant="outlined"
+                        color="primary"
+                      >
+                        Cover Letter
+                      </Button>
+                    </Box>
+                  </TableCell>
+                  {/* Status Column */}
+                  <TableCell>
                     <Chip
                       label={application.status || "pending"}
                       color={getStatusColor(application.status)}
-                      size="medium"
+                      size="small"
                     />
-                  </Box>
-
-                  <Divider sx={{ my: 2 }} />
-
-                  {/* Job Details */}
-                  <Box sx={{ mb: 2 }}>
-                    <Box sx={{ display: "flex", alignItems: "center", mb: 1 }}>
-                      <LocationIcon
-                        sx={{ fontSize: 20, mr: 1, color: "text.secondary" }}
-                      />
-                      <Typography variant="body2" color="text.secondary">
-                        {application.jobLocation || "Not specified"}
-                      </Typography>
-                    </Box>
-                    <Box sx={{ display: "flex", alignItems: "center", mb: 1 }}>
-                      <MoneyIcon
-                        sx={{ fontSize: 20, mr: 1, color: "text.secondary" }}
-                      />
-                      <Typography variant="body2" color="text.secondary">
-                        {application.jobSalary
-                          ? `${application.jobSalary}`
-                          : "Salary not specified"}
-                      </Typography>
-                    </Box>
-                  </Box>
-
-                  <Typography
-                    variant="body2"
-                    color="text.secondary"
-                    display="flex"
-                    alignItems="center"
-                    gutterBottom
-                    sx={{ mb: 2 }}
-                  >
-                    <DateIcon sx={{ fontSize: 18, mr: 1 }} />
-                    Applied: {formatDate(application.applicationDate)}
-                  </Typography>
-
-                  {application.notes && (
-                    <Box
-                      sx={{
-                        mt: 2,
-                        p: 1.5,
-                        bgcolor: "grey.100",
-                        borderRadius: 1,
-                      }}
-                    >
-                      <Typography variant="subtitle2" gutterBottom>
-                        Recruiter's Notes:
-                      </Typography>
-                      <Typography variant="body2">
-                        {application.notes}
-                      </Typography>
-                    </Box>
-                  )}
-
-                  {/* Action Buttons */}
-                  <Box sx={{ mt: 3, display: "block", gap: 1.5 }}>
-                    <Button
-                      startIcon={<InfoIcon />}
-                      onClick={() =>
-                        handleViewJobDetails(application.jobOffer_id)
-                      }
-                      variant="outlined"
-                      sx={{ flex: 1, py: 1, mr: 1 }}
-                    >
-                      Job Details
-                    </Button>
-                    <Button
-                      startIcon={<ViewIcon />}
-                      onClick={() => handleViewCoverLetter(application)}
-                      variant="outlined"
-                      sx={{ flex: 1, py: 1 }}
-                    >
-                      Cover Letter
-                    </Button>
-                  </Box>
-                </CardContent>
-              </Card>
-            </Grid>
-          ))}
-        </Grid>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </TableContainer>
       )}
 
       {/* Cover Letter Dialog */}

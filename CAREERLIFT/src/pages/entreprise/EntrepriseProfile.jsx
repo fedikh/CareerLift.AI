@@ -123,7 +123,9 @@ const EntrepriseProfile = () => {
         <hr className="mb-6 border-gray-300" />
         <div className="prose max-w-none">
           {entrepriseData.description ? (
-            <p className="text-gray-700">{entrepriseData.description}</p>
+            <p className="text-gray-600 whitespace-pre-line">
+              {entrepriseData.description}
+            </p>
           ) : (
             <p className="text-gray-500 italic">No description provided</p>
           )}

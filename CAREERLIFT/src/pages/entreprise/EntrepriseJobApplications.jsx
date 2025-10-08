@@ -23,6 +23,17 @@ import {
   Modal,
   Avatar,
   Snackbar,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  Collapse,
+  Tooltip,
+  Badge,
+  useTheme,
+  useMediaQuery,
 } from "@mui/material";
 import {
   ArrowBack as ArrowBackIcon,
@@ -36,12 +47,27 @@ import {
   Visibility as ViewIcon,
   Close as CloseIcon,
   Message as MessageIcon,
+  Description as DescriptionIcon,
+  KeyboardArrowDown as KeyboardArrowDownIcon,
+  KeyboardArrowUp as KeyboardArrowUpIcon,
+  FilterList as FilterListIcon,
+  Search as SearchIcon,
+  Refresh as RefreshIcon,
+  Star as StarIcon,
+  StarBorder as StarBorderIcon,
+  Schedule as ScheduleIcon,
+  CheckCircle as CheckCircleIcon,
+  Cancel as CancelIcon,
+  Visibility as VisibilityIcon,
 } from "@mui/icons-material";
 import io from "socket.io-client";
 
 const EntrepriseJobApplications = () => {
   const entrepriseData = useOutletContext();
   const navigate = useNavigate();
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down("md"));
+
   const [applications, setApplications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -53,24 +79,25 @@ const EntrepriseJobApplications = () => {
   const [notes, setNotes] = useState("");
   const [messageContent, setMessageContent] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [searchTerm, setSearchTerm] = useState("");
+  const [favorites, setFavorites] = useState(new Set());
   const [snackbar, setSnackbar] = useState({
     open: false,
     message: "",
     severity: "success",
   });
+  const [expandedJobs, setExpandedJobs] = useState({});
   const socketRef = useRef(null);
 
   useEffect(() => {
     fetchApplications();
 
-    // Initialiser la connexion Socket.io
     const token = localStorage.getItem("token");
     if (token) {
       socketRef.current = io("http://localhost:5000", {
         auth: { token },
       });
 
-      // Gérer les erreurs de connexion
       socketRef.current.on("connect_error", (error) => {
         console.error("Socket connection error:", error);
         setSnackbar({
@@ -90,7 +117,6 @@ const EntrepriseJobApplications = () => {
       });
     }
 
-    // Nettoyer la connexion à la fin
     return () => {
       if (socketRef.current) {
         socketRef.current.disconnect();
@@ -146,12 +172,85 @@ const EntrepriseJobApplications = () => {
 
       const responseData = await response.json();
       setApplications(responseData);
+
+      const initialExpandedState = {};
+      const jobTitles = [...new Set(responseData.map((app) => app.jobTitle))];
+      jobTitles.forEach((jobTitle) => {
+        initialExpandedState[jobTitle] = false;
+      });
+      setExpandedJobs(initialExpandedState);
     } catch (error) {
       console.error("Error fetching applications:", error);
       setError(`Failed to fetch applications: ${error.message}`);
     } finally {
       setLoading(false);
     }
+  };
+
+  const groupApplicationsByJobTitle = () => {
+    const grouped = {};
+    applications.forEach((application) => {
+      if (!grouped[application.jobTitle]) {
+        grouped[application.jobTitle] = [];
+      }
+      grouped[application.jobTitle].push(application);
+    });
+    return grouped;
+  };
+
+  const toggleJobExpansion = (jobTitle) => {
+    setExpandedJobs((prev) => ({
+      ...prev,
+      [jobTitle]: !prev[jobTitle],
+    }));
+  };
+
+  const toggleFavorite = (applicationId) => {
+    setFavorites((prev) => {
+      const newFavorites = new Set(prev);
+      if (newFavorites.has(applicationId)) {
+        newFavorites.delete(applicationId);
+      } else {
+        newFavorites.add(applicationId);
+      }
+      return newFavorites;
+    });
+  };
+
+  const getApplicationStats = () => {
+    const stats = {
+      total: applications.length,
+      pending: applications.filter((app) => app.status === "pending").length,
+      reviewed: applications.filter((app) => app.status === "reviewed").length,
+      accepted: applications.filter((app) => app.status === "accepted").length,
+      rejected: applications.filter((app) => app.status === "rejected").length,
+    };
+    return stats;
+  };
+
+  const getFilteredGroupedApplications = () => {
+    const grouped = groupApplicationsByJobTitle();
+    const filteredGrouped = {};
+
+    Object.keys(grouped).forEach((jobTitle) => {
+      const jobApplications = grouped[jobTitle];
+      const filteredJobApplications = jobApplications.filter((app) => {
+        const statusMatch =
+          statusFilter === "all" || app.status === statusFilter;
+        const searchMatch =
+          !searchTerm ||
+          app.memberName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          app.memberEmail.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          app.jobTitle.toLowerCase().includes(searchTerm.toLowerCase());
+        return statusMatch && searchMatch;
+      });
+
+      if (filteredJobApplications.length > 0) {
+        filteredGrouped[jobTitle] = filteredJobApplications;
+      }
+    });
+
+    return filteredGrouped;
   };
 
   const handleMenuOpen = (event, application) => {
@@ -192,9 +291,18 @@ const EntrepriseJobApplications = () => {
       );
 
       handleMenuClose();
+      setSnackbar({
+        open: true,
+        message: `Application marked as ${newStatus}`,
+        severity: "success",
+      });
     } catch (error) {
       console.error("Error updating status:", error);
-      setError(error.message);
+      setSnackbar({
+        open: true,
+        message: "Failed to update status",
+        severity: "error",
+      });
     }
   };
 
@@ -230,9 +338,18 @@ const EntrepriseJobApplications = () => {
       );
 
       setNotesDialogOpen(false);
+      setSnackbar({
+        open: true,
+        message: "Notes saved successfully",
+        severity: "success",
+      });
     } catch (error) {
       console.error("Error saving notes:", error);
-      setError(error.message);
+      setSnackbar({
+        open: true,
+        message: "Failed to save notes",
+        severity: "error",
+      });
     }
   };
 
@@ -259,7 +376,6 @@ const EntrepriseJobApplications = () => {
     try {
       const token = localStorage.getItem("token");
 
-      // Créer ou récupérer la conversation
       const conversationResponse = await fetch(
         "http://localhost:5000/api/conversations",
         {
@@ -281,7 +397,6 @@ const EntrepriseJobApplications = () => {
 
       const { conversationId } = await conversationResponse.json();
 
-      // Envoyer le message via Socket.io
       if (socketRef.current) {
         socketRef.current.emit("send_message", {
           conversationId,
@@ -303,7 +418,6 @@ const EntrepriseJobApplications = () => {
       setMessageContent("");
       setSelectedApplication(null);
 
-      // Rediriger vers la page de messagerie
       navigate("/entreprise/messages");
     } catch (error) {
       console.error("Error sending message:", error);
@@ -329,17 +443,27 @@ const EntrepriseJobApplications = () => {
   };
 
   const formatDate = (dateString) => {
-    return new Date(dateString).toLocaleDateString();
+    return new Date(dateString).toLocaleDateString("en-US", {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+    });
   };
 
-  const filteredApplications = applications.filter(
-    (app) => statusFilter === "all" || app.status === statusFilter
-  );
+  const stats = getApplicationStats();
+  const groupedApplications = getFilteredGroupedApplications();
 
   if (loading) {
     return (
-      <Box sx={{ display: "flex", justifyContent: "center", p: 4 }}>
-        <CircularProgress />
+      <Box
+        sx={{
+          display: "flex",
+          justifyContent: "center",
+          alignItems: "center",
+          minHeight: 400,
+        }}
+      >
+        <CircularProgress size={60} />
       </Box>
     );
   }
@@ -353,6 +477,7 @@ const EntrepriseJobApplications = () => {
         <Button
           startIcon={<ArrowBackIcon />}
           onClick={() => navigate("/entreprise/job-offers")}
+          variant="contained"
         >
           Back to job offers
         </Button>
@@ -362,230 +487,655 @@ const EntrepriseJobApplications = () => {
 
   return (
     <Box sx={{ p: 3 }}>
-      <Box
-        sx={{
-          display: "flex",
-          alignItems: "center",
-          mb: 3,
-          flexWrap: "wrap",
-          gap: 2,
-        }}
-      >
-        <Typography variant="h4" component="h1">
-          Job Applications
-        </Typography>
-        <Chip
-          label={`${applications.length} applications`}
-          color="primary"
-          sx={{ ml: 2 }}
-        />
+      {/* Enhanced Header Section */}
+      <Box sx={{ mb: 4 }}>
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            flexWrap: "wrap",
+            gap: 2,
+            mb: 3,
+          }}
+        >
+          <Box>
+            <Typography
+              variant="h4"
+              component="h1"
+              fontWeight="bold"
+              gutterBottom
+              color="primary"
+            >
+              Job Applications
+            </Typography>
+            <Typography variant="subtitle1" color="text.secondary">
+              Manage and review candidate applications
+            </Typography>
+          </Box>
 
-        {/* Status Filter */}
-        <Box sx={{ ml: "auto", display: "flex", gap: 1, flexWrap: "wrap" }}>
-          {["all", "pending", "reviewed", "accepted", "rejected"].map(
-            (status) => (
-              <Chip
-                key={status}
-                label={status.charAt(0).toUpperCase() + status.slice(1)}
-                onClick={() => setStatusFilter(status)}
-                color={statusFilter === status ? "primary" : "default"}
-                variant={statusFilter === status ? "filled" : "outlined"}
-                clickable
-              />
-            )
-          )}
+          <Button
+            startIcon={<RefreshIcon />}
+            onClick={fetchApplications}
+            variant="outlined"
+            sx={{ borderRadius: 2 }}
+          >
+            Refresh
+          </Button>
         </Box>
-      </Box>
 
-      {applications.length === 0 ? (
-        <Paper sx={{ p: 4, textAlign: "center" }}>
-          <WorkIcon sx={{ fontSize: 60, color: "text.secondary", mb: 2 }} />
-          <Typography variant="h6" color="text.secondary" gutterBottom>
-            No applications yet
-          </Typography>
-          <Typography color="text.secondary">
-            Candidates haven't applied to your jobs yet.
-          </Typography>
-        </Paper>
-      ) : (
-        <Grid container spacing={3}>
-          {filteredApplications.map((application) => (
-            <Grid item xs={12} md={6} lg={4} key={application.id}>
+        {/* Statistics Cards */}
+        <Grid container spacing={2} sx={{ mb: 3, justifyContent: "center" }}>
+          {[
+            {
+              key: "total",
+              label: "Total",
+              color: "primary",
+              icon: <WorkIcon />,
+            },
+            {
+              key: "pending",
+              label: "Pending",
+              color: "warning",
+              icon: <ScheduleIcon />,
+            },
+            {
+              key: "reviewed",
+              label: "Reviewed",
+              color: "info",
+              icon: <VisibilityIcon />,
+            },
+            {
+              key: "accepted",
+              label: "Accepted",
+              color: "success",
+              icon: <CheckCircleIcon />,
+            },
+            {
+              key: "rejected",
+              label: "Rejected",
+              color: "error",
+              icon: <CancelIcon />,
+            },
+          ].map((stat) => (
+            <Grid item xs={12} sm={6} md={2.4} key={stat.key}>
               <Card
                 sx={{
+                  textAlign: "center",
+                  p: 3,
+                  bgcolor: `${stat.color}.main`,
+                  color: "white",
+                  borderRadius: 3,
+                  boxShadow: 3,
                   height: "100%",
                   display: "flex",
                   flexDirection: "column",
+                  justifyContent: "center",
+                  alignItems: "center",
+                  minHeight: 140,
+                  transition: "all 0.3s ease-in-out",
+                  "&:hover": {
+                    transform: "translateY(-4px)",
+                    boxShadow: 6,
+                  },
                 }}
               >
-                <CardContent sx={{ flexGrow: 1 }}>
-                  {/* Candidate Profile Header */}
-                  <Box sx={{ display: "flex", alignItems: "center", mb: 2 }}>
-                    <Avatar
-                      src={
-                        application.memberImage
-                          ? application.memberImage.startsWith("http")
-                            ? application.memberImage
-                            : `http://localhost:5000${application.memberImage}`
-                          : ""
-                      }
-                      sx={{ width: 60, height: 60, mr: 2 }}
-                      onError={(e) => {
-                        console.error(
-                          "Image failed to load for application:",
-                          application.id
-                        );
-                        console.error("Image URL:", application.memberImage);
-                        e.target.style.display = "none";
-                      }}
-                      onLoad={() => {
-                        console.log(
-                          "Image loaded successfully for application:",
-                          application.id
-                        );
-                      }}
-                    >
-                      <PersonIcon />
-                    </Avatar>
-                    <Box sx={{ flexGrow: 1 }}>
-                      <Typography variant="h6" gutterBottom>
-                        {application.memberName}
-                      </Typography>
-                      <Typography color="primary" gutterBottom>
-                        {application.jobTitle}
-                      </Typography>
-                    </Box>
-                    <Box sx={{ display: "flex", alignItems: "center" }}>
-                      <Chip
-                        label={application.status}
-                        color={getStatusColor(application.status)}
-                        sx={{ mr: 1 }}
-                      />
-                      <IconButton
-                        size="small"
-                        onClick={(e) => handleMenuOpen(e, application)}
-                      >
-                        <MoreVertIcon />
-                      </IconButton>
-                    </Box>
-                  </Box>
-
-                  <Divider sx={{ my: 2 }} />
-
-                  {/* Contact Information */}
-                  <Box sx={{ mb: 2 }}>
-                    <Box sx={{ display: "flex", alignItems: "center", mb: 1 }}>
-                      <EmailIcon
-                        sx={{ fontSize: 20, mr: 1, color: "text.secondary" }}
-                      />
-                      <Typography variant="body2" color="text.secondary">
-                        {application.memberEmail}
-                      </Typography>
-                    </Box>
-                    {application.memberPhone && (
-                      <Box sx={{ display: "flex", alignItems: "center" }}>
-                        <PhoneIcon
-                          sx={{ fontSize: 20, mr: 1, color: "text.secondary" }}
-                        />
-                        <Typography variant="body2" color="text.secondary">
-                          {application.memberPhone}
-                        </Typography>
-                      </Box>
-                    )}
-                  </Box>
-
-                  <Typography
-                    variant="body2"
-                    color="text.secondary"
-                    gutterBottom
-                  >
-                    Applied on: {formatDate(application.applicationDate)}
-                  </Typography>
-
-                  {application.coverLetter && (
-                    <Box sx={{ mt: 2 }}>
-                      <Typography variant="subtitle2" gutterBottom>
-                        Cover Letter Preview:
-                      </Typography>
-                      <Typography
-                        variant="body2"
-                        sx={{
-                          mt: 1,
-                          whiteSpace: "pre-line",
-                          cursor: "pointer",
-                          p: 1,
-                          bgcolor: "grey.50",
-                          borderRadius: 1,
-                          "&:hover": { bgcolor: "grey.100" },
-                        }}
-                        onClick={() => handleViewCoverLetter(application)}
-                      >
-                        {application.coverLetter.length > 100
-                          ? `${application.coverLetter.substring(0, 100)}...`
-                          : application.coverLetter}
-                        {application.coverLetter.length > 100 && (
-                          <Typography
-                            variant="caption"
-                            color="primary"
-                            sx={{ ml: 1 }}
-                          >
-                            (Click to read more)
-                          </Typography>
-                        )}
-                      </Typography>
-                    </Box>
-                  )}
-
-                  {application.notes && (
-                    <Box
-                      sx={{ mt: 2, p: 1, bgcolor: "grey.100", borderRadius: 1 }}
-                    >
-                      <Typography variant="subtitle2">Your Notes:</Typography>
-                      <Typography variant="body2">
-                        {application.notes}
-                      </Typography>
-                    </Box>
-                  )}
-
-                  {/* Action Buttons */}
+                <Box
+                  sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    mb: 1.5,
+                  }}
+                >
                   <Box
-                    sx={{ mt: 2, display: "flex", gap: 1, flexWrap: "wrap" }}
+                    sx={{
+                      p: 1,
+                      borderRadius: "50%",
+                      bgcolor: "rgba(255,255,255,0.2)",
+                      mr: 1.5,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
                   >
-                    {application.cvPath && (
-                      <Button
-                        startIcon={<DownloadIcon />}
-                        href={`http://localhost:5000${application.cvPath}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        size="small"
-                        variant="outlined"
-                      >
-                        View CV
-                      </Button>
-                    )}
-                    <Button
-                      startIcon={<ViewIcon />}
-                      onClick={() => handleViewCandidate(application.member_id)}
-                      size="small"
-                      variant="outlined"
-                    >
-                      View Profile
-                    </Button>
-                    <Button
-                      startIcon={<MessageIcon />}
-                      onClick={() => handleSendMessage(application)}
-                      size="small"
-                      variant="outlined"
-                      color="secondary"
-                    >
-                      Send Message
-                    </Button>
+                    {React.cloneElement(stat.icon, {
+                      sx: { fontSize: 20 },
+                    })}
                   </Box>
-                </CardContent>
+                  <Typography
+                    variant="h3"
+                    fontWeight="bold"
+                    sx={{ fontSize: { xs: "2rem", md: "2.5rem" } }}
+                  >
+                    {stats[stat.key]}
+                  </Typography>
+                </Box>
+                <Typography
+                  variant="h6"
+                  sx={{
+                    fontWeight: 600,
+                    fontSize: { xs: "0.9rem", md: "1rem" },
+                  }}
+                >
+                  {stat.label}
+                </Typography>
               </Card>
             </Grid>
           ))}
         </Grid>
+
+        {/* Search and Filter Bar */}
+        <Card sx={{ p: 2, mb: 2, borderRadius: 3, boxShadow: 2 }}>
+          <Box
+            sx={{
+              display: "flex",
+              gap: 2,
+              flexWrap: "wrap",
+              alignItems: "center",
+            }}
+          >
+            <TextField
+              placeholder="Search candidates, emails, or job titles..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              InputProps={{
+                startAdornment: (
+                  <SearchIcon sx={{ color: "text.secondary", mr: 1 }} />
+                ),
+              }}
+              sx={{ minWidth: 250 }}
+              size="small"
+              variant="outlined"
+            />
+
+            <Box
+              sx={{ display: "flex", gap: 1, flexWrap: "wrap", flexGrow: 1 }}
+            >
+              {["all", "pending", "reviewed", "accepted", "rejected"].map(
+                (status) => (
+                  <Chip
+                    key={status}
+                    label={`${
+                      status.charAt(0).toUpperCase() + status.slice(1)
+                    } ${status !== "all" ? `(${stats[status]})` : ""}`}
+                    onClick={() => setStatusFilter(status)}
+                    color={statusFilter === status ? "primary" : "default"}
+                    variant={statusFilter === status ? "filled" : "outlined"}
+                    clickable
+                    sx={{ borderRadius: 2 }}
+                  />
+                )
+              )}
+            </Box>
+          </Box>
+        </Card>
+      </Box>
+
+      {applications.length === 0 ? (
+        <Paper
+          sx={{
+            p: 6,
+            textAlign: "center",
+            background: `linear-gradient(135deg, ${theme.palette.background.default} 0%, ${theme.palette.primary.light}10 100%)`,
+            borderRadius: 3,
+          }}
+        >
+          <WorkIcon
+            sx={{ fontSize: 80, color: "text.secondary", mb: 2, opacity: 0.5 }}
+          />
+          <Typography
+            variant="h5"
+            color="text.secondary"
+            gutterBottom
+            fontWeight="300"
+          >
+            No applications yet
+          </Typography>
+          <Typography
+            variant="body1"
+            color="text.secondary"
+            sx={{ mb: 3, maxWidth: 400, mx: "auto" }}
+          >
+            When candidates apply to your job postings, their applications will
+            appear here for review.
+          </Typography>
+          <Button
+            variant="contained"
+            startIcon={<WorkIcon />}
+            onClick={() => navigate("/entreprise/job-offers")}
+            sx={{ borderRadius: 2 }}
+          >
+            Manage Job Offers
+          </Button>
+        </Paper>
+      ) : (
+        <Box>
+          {Object.keys(groupedApplications).map((jobTitle) => {
+            const jobApplications = groupedApplications[jobTitle];
+            const isExpanded = expandedJobs[jobTitle];
+
+            return (
+              <Card
+                key={jobTitle}
+                sx={{
+                  mb: 3,
+                  borderRadius: 3,
+                  boxShadow: "0 4px 20px 0 rgba(0,0,0,0.1)",
+                  overflow: "visible",
+                }}
+              >
+                <CardContent sx={{ p: 0 }}>
+                  {/* Enhanced Job Card Header */}
+                  <Box
+                    sx={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      cursor: "pointer",
+                      p: 3,
+                      background: isExpanded
+                        ? `linear-gradient(135deg, ${theme.palette.primary.light}20, ${theme.palette.primary.main}10)`
+                        : "transparent",
+                      borderRadius: 3,
+                      transition: "all 0.3s ease",
+                      "&:hover": {
+                        backgroundColor: "action.hover",
+                        transform: "translateY(-2px)",
+                        boxShadow: 2,
+                      },
+                    }}
+                    onClick={() => toggleJobExpansion(jobTitle)}
+                  >
+                    <Box
+                      sx={{
+                        display: "flex",
+                        alignItems: "center",
+                        flexGrow: 1,
+                      }}
+                    >
+                      <IconButton
+                        size="small"
+                        sx={{
+                          mr: 2,
+                          transition: "transform 0.3s ease",
+                          transform: isExpanded
+                            ? "rotate(180deg)"
+                            : "rotate(0deg)",
+                        }}
+                      >
+                        {isExpanded ? (
+                          <KeyboardArrowUpIcon />
+                        ) : (
+                          <KeyboardArrowDownIcon />
+                        )}
+                      </IconButton>
+                      <Box>
+                        <Typography
+                          variant="h6"
+                          component="h2"
+                          fontWeight="600"
+                        >
+                          {jobTitle}
+                        </Typography>
+                        <Typography variant="body2" color="text.secondary">
+                          {jobApplications.length} candidate
+                          {jobApplications.length > 1 ? "s" : ""} applied
+                        </Typography>
+                      </Box>
+                    </Box>
+                    <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
+                      <Chip
+                        label={`${jobApplications.length} application${
+                          jobApplications.length > 1 ? "s" : ""
+                        }`}
+                        color="primary"
+                        variant="outlined"
+                        sx={{ fontWeight: "bold" }}
+                      />
+                      <Typography
+                        variant="body2"
+                        color="text.secondary"
+                        sx={{ minWidth: 100 }}
+                      >
+                        {isExpanded ? "Click to collapse" : "Click to expand"}
+                      </Typography>
+                    </Box>
+                  </Box>
+
+                  <Collapse in={isExpanded} timeout="auto" unmountOnExit>
+                    <Divider />
+                    <TableContainer>
+                      <Table sx={{ minWidth: 650 }}>
+                        <TableHead>
+                          <TableRow sx={{ backgroundColor: "grey.50" }}>
+                            <TableCell
+                              sx={{
+                                fontWeight: "bold",
+                                fontSize: "0.9rem",
+                                py: 2,
+                              }}
+                            >
+                              Candidate
+                            </TableCell>
+                            <TableCell
+                              sx={{
+                                fontWeight: "bold",
+                                fontSize: "0.9rem",
+                                py: 2,
+                              }}
+                            >
+                              Contact
+                            </TableCell>
+                            <TableCell
+                              sx={{
+                                fontWeight: "bold",
+                                fontSize: "0.9rem",
+                                py: 2,
+                              }}
+                            >
+                              Applied
+                            </TableCell>
+                            <TableCell
+                              sx={{
+                                fontWeight: "bold",
+                                fontSize: "0.9rem",
+                                py: 2,
+                              }}
+                            >
+                              Actions
+                            </TableCell>
+                            <TableCell
+                              sx={{
+                                fontWeight: "bold",
+                                fontSize: "0.9rem",
+                                py: 2,
+                              }}
+                            >
+                              Status
+                            </TableCell>
+                          </TableRow>
+                        </TableHead>
+                        <TableBody>
+                          {jobApplications.map((application) => (
+                            <TableRow
+                              key={application.id}
+                              hover
+                              sx={{
+                                "&:last-child td, &:last-child th": {
+                                  border: 0,
+                                },
+                                background: favorites.has(application.id)
+                                  ? "#fff8e1"
+                                  : "inherit",
+                                transition: "all 0.2s ease",
+                              }}
+                            >
+                              {/* Candidate Column */}
+                              <TableCell>
+                                <Box
+                                  sx={{ display: "flex", alignItems: "center" }}
+                                >
+                                  <Badge
+                                    color="primary"
+                                    overlap="circular"
+                                    badgeContent={
+                                      favorites.has(application.id) ? "★" : 0
+                                    }
+                                  >
+                                    <Avatar
+                                      src={
+                                        application.memberImage
+                                          ? application.memberImage.startsWith(
+                                              "http"
+                                            )
+                                            ? application.memberImage
+                                            : `http://localhost:5000${application.memberImage}`
+                                          : ""
+                                      }
+                                      sx={{
+                                        width: 45,
+                                        height: 45,
+                                        mr: 2,
+                                        border: `2px solid ${theme.palette.primary.main}20`,
+                                      }}
+                                    >
+                                      <PersonIcon />
+                                    </Avatar>
+                                  </Badge>
+                                  <Box>
+                                    <Box
+                                      sx={{
+                                        display: "flex",
+                                        alignItems: "center",
+                                        gap: 1,
+                                      }}
+                                    >
+                                      <Typography
+                                        variant="subtitle1"
+                                        fontWeight="600"
+                                      >
+                                        {application.memberName}
+                                      </Typography>
+                                      <IconButton
+                                        size="small"
+                                        onClick={() =>
+                                          toggleFavorite(application.id)
+                                        }
+                                        color={
+                                          favorites.has(application.id)
+                                            ? "warning"
+                                            : "default"
+                                        }
+                                      >
+                                        {favorites.has(application.id) ? (
+                                          <StarIcon />
+                                        ) : (
+                                          <StarBorderIcon />
+                                        )}
+                                      </IconButton>
+                                    </Box>
+                                    {application.notes && (
+                                      <Chip
+                                        label="Has notes"
+                                        size="small"
+                                        color="info"
+                                        variant="outlined"
+                                        sx={{ height: 20, fontSize: "0.7rem" }}
+                                      />
+                                    )}
+                                  </Box>
+                                </Box>
+                              </TableCell>
+
+                              {/* Contact Column */}
+                              <TableCell>
+                                <Box
+                                  sx={{
+                                    display: "flex",
+                                    flexDirection: "column",
+                                    gap: 1,
+                                  }}
+                                >
+                                  <Box
+                                    sx={{
+                                      display: "flex",
+                                      alignItems: "center",
+                                    }}
+                                  >
+                                    <EmailIcon
+                                      sx={{
+                                        fontSize: 16,
+                                        mr: 1,
+                                        color: "primary.main",
+                                      }}
+                                    />
+                                    <Typography
+                                      variant="body2"
+                                      sx={{ wordBreak: "break-word" }}
+                                    >
+                                      {application.memberEmail}
+                                    </Typography>
+                                  </Box>
+                                  {application.memberPhone && (
+                                    <Box
+                                      sx={{
+                                        display: "flex",
+                                        alignItems: "center",
+                                      }}
+                                    >
+                                      <PhoneIcon
+                                        sx={{
+                                          fontSize: 16,
+                                          mr: 1,
+                                          color: "primary.main",
+                                        }}
+                                      />
+                                      <Typography variant="body2">
+                                        {application.memberPhone}
+                                      </Typography>
+                                    </Box>
+                                  )}
+                                </Box>
+                              </TableCell>
+
+                              {/* Application Date Column */}
+                              <TableCell>
+                                <Box
+                                  sx={{ display: "flex", alignItems: "center" }}
+                                >
+                                  <ScheduleIcon
+                                    sx={{
+                                      fontSize: 16,
+                                      mr: 1,
+                                      color: "text.secondary",
+                                    }}
+                                  />
+                                  <Typography variant="body2" fontWeight="500">
+                                    {formatDate(application.applicationDate)}
+                                  </Typography>
+                                </Box>
+                              </TableCell>
+
+                              {/* Actions Column */}
+                              <TableCell>
+                                <Box
+                                  sx={{
+                                    display: "flex",
+                                    gap: 1,
+                                    flexWrap: "wrap",
+                                  }}
+                                >
+                                  {application.coverLetter && (
+                                    <Tooltip title="View Cover Letter">
+                                      <Button
+                                        startIcon={<DescriptionIcon />}
+                                        onClick={() =>
+                                          handleViewCoverLetter(application)
+                                        }
+                                        size="small"
+                                        variant="outlined"
+                                        color="primary"
+                                        sx={{ borderRadius: 2 }}
+                                      >
+                                        Letter
+                                      </Button>
+                                    </Tooltip>
+                                  )}
+
+                                  {application.cvPath && (
+                                    <Tooltip title="Download CV">
+                                      <Button
+                                        startIcon={<DownloadIcon />}
+                                        href={`http://localhost:5000${application.cvPath}`}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        size="small"
+                                        variant="outlined"
+                                        sx={{ borderRadius: 2 }}
+                                      >
+                                        CV
+                                      </Button>
+                                    </Tooltip>
+                                  )}
+
+                                  <Tooltip title="View Candidate Profile">
+                                    <Button
+                                      startIcon={<ViewIcon />}
+                                      onClick={() =>
+                                        handleViewCandidate(
+                                          application.member_id
+                                        )
+                                      }
+                                      size="small"
+                                      variant="outlined"
+                                      sx={{ borderRadius: 2 }}
+                                    >
+                                      Profile
+                                    </Button>
+                                  </Tooltip>
+
+                                  <Tooltip title="Send Message">
+                                    <Button
+                                      startIcon={<MessageIcon />}
+                                      onClick={() =>
+                                        handleSendMessage(application)
+                                      }
+                                      size="small"
+                                      variant="contained"
+                                      color="primary"
+                                      sx={{ borderRadius: 2 }}
+                                    >
+                                      Message
+                                    </Button>
+                                  </Tooltip>
+                                </Box>
+                              </TableCell>
+
+                              {/* Status Column */}
+                              <TableCell>
+                                <Box
+                                  sx={{
+                                    display: "flex",
+                                    alignItems: "center",
+                                    gap: 1,
+                                  }}
+                                >
+                                  <Chip
+                                    label={application.status}
+                                    color={getStatusColor(application.status)}
+                                    size="small"
+                                    sx={{ fontWeight: "bold", minWidth: 80 }}
+                                  />
+                                  <Tooltip title="More actions">
+                                    <IconButton
+                                      size="small"
+                                      onClick={(e) =>
+                                        handleMenuOpen(e, application)
+                                      }
+                                      sx={{
+                                        border: `1px solid ${theme.palette.divider}`,
+                                        "&:hover": {
+                                          backgroundColor: "action.hover",
+                                        },
+                                      }}
+                                    >
+                                      <MoreVertIcon />
+                                    </IconButton>
+                                  </Tooltip>
+                                </Box>
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </TableContainer>
+                  </Collapse>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </Box>
       )}
 
       {/* Status Change Menu */}
@@ -595,16 +1145,16 @@ const EntrepriseJobApplications = () => {
         onClose={handleMenuClose}
       >
         <MenuItem onClick={() => handleStatusChange("reviewed")}>
-          Mark as Reviewed
+          <Typography color="info.main">Mark as Reviewed</Typography>
         </MenuItem>
         <MenuItem onClick={() => handleStatusChange("accepted")}>
-          Accept Application
+          <Typography color="success.main">Accept Application</Typography>
         </MenuItem>
         <MenuItem onClick={() => handleStatusChange("rejected")}>
-          Reject Application
+          <Typography color="error.main">Reject Application</Typography>
         </MenuItem>
         <MenuItem onClick={handleNotesOpen}>
-          <EditIcon sx={{ mr: 1 }} />
+          <EditIcon sx={{ mr: 1, color: "primary.main" }} />
           Add Notes
         </MenuItem>
       </Menu>
@@ -615,11 +1165,12 @@ const EntrepriseJobApplications = () => {
         onClose={() => setNotesDialogOpen(false)}
         maxWidth="md"
         fullWidth
+        PaperProps={{ sx: { borderRadius: 3 } }}
       >
-        <DialogTitle>
+        <DialogTitle sx={{ bgcolor: "primary.main", color: "white" }}>
           {selectedApplication?.memberName} - Application Notes
         </DialogTitle>
-        <DialogContent>
+        <DialogContent sx={{ p: 3 }}>
           <TextField
             label="Your Notes"
             multiline
@@ -629,10 +1180,13 @@ const EntrepriseJobApplications = () => {
             onChange={(e) => setNotes(e.target.value)}
             placeholder="Add your notes about this candidate..."
             sx={{ mt: 2 }}
+            variant="outlined"
           />
         </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setNotesDialogOpen(false)}>Cancel</Button>
+        <DialogActions sx={{ p: 3 }}>
+          <Button onClick={() => setNotesDialogOpen(false)} variant="outlined">
+            Cancel
+          </Button>
           <Button onClick={handleNotesSave} variant="contained">
             Save Notes
           </Button>
@@ -651,13 +1205,13 @@ const EntrepriseJobApplications = () => {
             top: "50%",
             left: "50%",
             transform: "translate(-50%, -50%)",
-            width: "80%",
-            maxWidth: "600px",
-            maxHeight: "80vh",
+            width: "90%",
+            maxWidth: "800px",
+            maxHeight: "90vh",
             bgcolor: "background.paper",
             boxShadow: 24,
             p: 4,
-            borderRadius: 2,
+            borderRadius: 3,
             overflow: "auto",
           }}
         >
@@ -675,26 +1229,30 @@ const EntrepriseJobApplications = () => {
                   id="cover-letter-modal-title"
                   variant="h5"
                   component="h2"
+                  color="primary"
                 >
                   Cover Letter - {selectedApplication.memberName}
                 </Typography>
-                <IconButton onClick={handleCloseCoverLetter}>
+                <IconButton onClick={handleCloseCoverLetter} sx={{ border: 1 }}>
                   <CloseIcon />
                 </IconButton>
               </Box>
 
-              <Typography
-                variant="body1"
-                sx={{ whiteSpace: "pre-line", lineHeight: 1.6 }}
-              >
-                {selectedApplication.coverLetter}
-              </Typography>
+              <Paper sx={{ p: 3, bgcolor: "grey.50" }}>
+                <Typography
+                  variant="body1"
+                  sx={{ whiteSpace: "pre-line", lineHeight: 1.8 }}
+                >
+                  {selectedApplication.coverLetter}
+                </Typography>
+              </Paper>
 
               <Box sx={{ mt: 3, display: "flex", justifyContent: "flex-end" }}>
                 <Button
                   onClick={handleCloseCoverLetter}
                   variant="contained"
                   startIcon={<ArrowBackIcon />}
+                  sx={{ borderRadius: 2 }}
                 >
                   Return
                 </Button>
@@ -710,11 +1268,12 @@ const EntrepriseJobApplications = () => {
         onClose={() => setMessageDialogOpen(false)}
         maxWidth="sm"
         fullWidth
+        PaperProps={{ sx: { borderRadius: 3 } }}
       >
-        <DialogTitle>
+        <DialogTitle sx={{ bgcolor: "primary.main", color: "white" }}>
           Send Message to {selectedApplication?.memberName}
         </DialogTitle>
-        <DialogContent>
+        <DialogContent sx={{ p: 3 }}>
           <TextField
             label="Your Message"
             multiline
@@ -724,16 +1283,22 @@ const EntrepriseJobApplications = () => {
             onChange={(e) => setMessageContent(e.target.value)}
             placeholder="Type your message here..."
             sx={{ mt: 2 }}
+            variant="outlined"
           />
         </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setMessageDialogOpen(false)}>Cancel</Button>
+        <DialogActions sx={{ p: 3 }}>
+          <Button
+            onClick={() => setMessageDialogOpen(false)}
+            variant="outlined"
+          >
+            Cancel
+          </Button>
           <Button
             onClick={handleMessageSend}
             variant="contained"
             disabled={!messageContent.trim()}
           >
-            Send
+            Send Message
           </Button>
         </DialogActions>
       </Dialog>
@@ -744,6 +1309,7 @@ const EntrepriseJobApplications = () => {
         autoHideDuration={6000}
         onClose={() => setSnackbar({ ...snackbar, open: false })}
         message={snackbar.message}
+        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
       />
     </Box>
   );
